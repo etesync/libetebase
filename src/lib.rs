@@ -50,6 +50,18 @@ fn ptr_to_option<T>(val: *const T) -> Option<*const T> {
     }
 }
 
+/// Like `std::slice::from_raw_parts`, but accepts a null pointer when `len` is 0
+///
+/// C callers commonly pass `NULL, 0` for empty buffers, which is undefined behaviour with
+/// `std::slice::from_raw_parts` (and panics with debug assertions enabled).
+unsafe fn slice_from_raw<'a, T>(data: *const T, len: usize) -> &'a [T] {
+    if len == 0 {
+        &[]
+    } else {
+        std::slice::from_raw_parts(data, len)
+    }
+}
+
 thread_local! {
     static LAST_ERROR: RefCell<Option<Error>> = RefCell::new(None);
 }
@@ -193,9 +205,10 @@ pub unsafe extern "C" fn etebase_utils_to_base64(
     out: *mut c_char,
     out_maxlen: usize,
 ) -> i32 {
-    let bytes = std::slice::from_raw_parts(bytes as *const u8, bytes_size);
+    let bytes = slice_from_raw(bytes as *const u8, bytes_size);
     let b64 = try_or_int!(etebase::utils::to_base64(bytes));
-    if b64.len() > out_maxlen {
+    // Need room for the terminating null too
+    if b64.len() >= out_maxlen {
         try_or_int!(Err(Error::ProgrammingError(
             "out_maxlen is too small for output"
         )));
@@ -241,13 +254,17 @@ pub unsafe extern "C" fn etebase_utils_pretty_fingerprint(
     content_size: usize,
     buf: *mut c_char,
 ) -> i32 {
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     let fingerprint = etebase::pretty_fingerprint(content);
-    buf.copy_from_nonoverlapping(
-        fingerprint.as_ptr() as *const c_char,
-        ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE,
-    );
-    *buf.add(ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE) = 0;
+    // buf is ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE long, which includes the terminating null
+    if fingerprint.len() >= ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE {
+        try_or_int!(Err(Error::ProgrammingError(
+            "Fingerprint is longer than ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE"
+        )));
+        return -1; // Never actually called, try_or_int returns already.
+    }
+    buf.copy_from_nonoverlapping(fingerprint.as_ptr() as *const c_char, fingerprint.len());
+    *buf.add(fingerprint.len()) = 0;
     0
 }
 
@@ -531,7 +548,7 @@ pub unsafe extern "C" fn etebase_account_save(
     let encryption_key = if encryption_key.is_null() {
         None
     } else {
-        Some(std::slice::from_raw_parts(
+        Some(slice_from_raw(
             encryption_key as *const u8,
             encryption_key_size,
         ))
@@ -557,7 +574,7 @@ pub unsafe extern "C" fn etebase_account_restore(
     let encryption_key = if encryption_key.is_null() {
         None
     } else {
-        Some(std::slice::from_raw_parts(
+        Some(slice_from_raw(
             encryption_key as *const u8,
             encryption_key_size,
         ))
@@ -1224,7 +1241,7 @@ pub unsafe extern "C" fn etebase_collection_manager_create(
     content_size: usize,
 ) -> *mut Collection {
     let collection_type = CStr::from_ptr(collection_type).to_str().unwrap();
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     Box::into_raw(Box::new(try_or_null!(this.create(
         collection_type,
         meta,
@@ -1255,8 +1272,8 @@ pub unsafe extern "C" fn etebase_collection_manager_create_raw(
     content_size: usize,
 ) -> *mut Collection {
     let collection_type = CStr::from_ptr(collection_type).to_str().unwrap();
-    let meta = std::slice::from_raw_parts(meta as *const u8, meta_size);
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let meta = slice_from_raw(meta as *const u8, meta_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     Box::into_raw(Box::new(try_or_null!(this.create_raw(
         collection_type,
         meta,
@@ -1307,7 +1324,7 @@ pub unsafe extern "C" fn etebase_collection_manager_list_multi(
     collection_types_size: usize,
     fetch_options: Option<&FetchOptions>,
 ) -> *mut CollectionListResponse {
-    let collection_types = std::slice::from_raw_parts(collection_types, collection_types_size)
+    let collection_types = slice_from_raw(collection_types, collection_types_size)
         .iter()
         .map(|x| CStr::from_ptr(*x).to_str().unwrap());
     let fetch_options = fetch_options.map(|x| x.to_fetch_options());
@@ -1361,7 +1378,7 @@ pub unsafe extern "C" fn etebase_collection_manager_cache_load(
     cached: *const c_void,
     cached_size: usize,
 ) -> *mut Collection {
-    let cached = std::slice::from_raw_parts(cached as *const u8, cached_size);
+    let cached = slice_from_raw(cached as *const u8, cached_size);
     Box::into_raw(Box::new(try_or_null!(this.cache_load(cached))))
 }
 
@@ -1467,7 +1484,7 @@ pub unsafe extern "C" fn etebase_item_manager_create(
     content: *const c_void,
     content_size: usize,
 ) -> *mut Item {
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     Box::into_raw(Box::new(try_or_null!(this.create(meta, content))))
 }
 
@@ -1491,8 +1508,8 @@ pub unsafe extern "C" fn etebase_item_manager_create_raw(
     content: *const c_void,
     content_size: usize,
 ) -> *mut Item {
-    let meta = std::slice::from_raw_parts(meta as *const u8, meta_size);
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let meta = slice_from_raw(meta as *const u8, meta_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     Box::into_raw(Box::new(try_or_null!(this.create_raw(meta, content))))
 }
 
@@ -1540,9 +1557,7 @@ pub unsafe extern "C" fn etebase_item_manager_fetch_updates(
     fetch_options: Option<&FetchOptions>,
 ) -> *mut ItemListResponse {
     let fetch_options = fetch_options.map(|x| x.to_fetch_options());
-    let items = std::slice::from_raw_parts(items, items_size)
-        .iter()
-        .copied();
+    let items = slice_from_raw(items, items_size).iter().copied();
     Box::into_raw(Box::new(try_or_null!(
         this.fetch_updates(items, fetch_options.as_ref())
     )))
@@ -1564,7 +1579,7 @@ pub unsafe extern "C" fn etebase_item_manager_fetch_multi(
     fetch_options: Option<&FetchOptions>,
 ) -> *mut ItemListResponse {
     let fetch_options = fetch_options.map(|x| x.to_fetch_options());
-    let items = std::slice::from_raw_parts(items, items_size)
+    let items = slice_from_raw(items, items_size)
         .iter()
         .map(|x| CStr::from_ptr(*x).to_str().unwrap());
     Box::into_raw(Box::new(try_or_null!(
@@ -1608,12 +1623,10 @@ pub unsafe extern "C" fn etebase_item_manager_batch_deps(
     fetch_options: Option<&FetchOptions>,
 ) -> i32 {
     let fetch_options = fetch_options.map(|x| x.to_fetch_options());
-    let items = std::slice::from_raw_parts(items, items_size)
-        .iter()
-        .copied();
+    let items = slice_from_raw(items, items_size).iter().copied();
     let deps = ptr_to_option(deps);
     if let Some(deps) = deps {
-        let deps = std::slice::from_raw_parts(deps, deps_size).iter().copied();
+        let deps = slice_from_raw(deps, deps_size).iter().copied();
         try_or_int!(this.batch_deps(items, deps, fetch_options.as_ref()));
     } else {
         try_or_int!(this.batch(items, fetch_options.as_ref()));
@@ -1664,12 +1677,10 @@ pub unsafe extern "C" fn etebase_item_manager_transaction_deps(
     fetch_options: Option<&FetchOptions>,
 ) -> i32 {
     let fetch_options = fetch_options.map(|x| x.to_fetch_options());
-    let items = std::slice::from_raw_parts(items, items_size)
-        .iter()
-        .copied();
+    let items = slice_from_raw(items, items_size).iter().copied();
     let deps = ptr_to_option(deps);
     if let Some(deps) = deps {
-        let deps = std::slice::from_raw_parts(deps, deps_size).iter().copied();
+        let deps = slice_from_raw(deps, deps_size).iter().copied();
         try_or_int!(this.transaction_deps(items, deps, fetch_options.as_ref()));
     } else {
         try_or_int!(this.transaction(items, fetch_options.as_ref()));
@@ -1688,7 +1699,7 @@ pub unsafe extern "C" fn etebase_item_manager_cache_load(
     cached: *const c_void,
     cached_size: usize,
 ) -> *mut Item {
-    let cached = std::slice::from_raw_parts(cached as *const u8, cached_size);
+    let cached = slice_from_raw(cached as *const u8, cached_size);
     Box::into_raw(Box::new(try_or_null!(this.cache_load(cached))))
 }
 
@@ -1799,7 +1810,7 @@ pub unsafe extern "C" fn etebase_collection_set_meta_raw(
     meta: *const c_void,
     meta_size: usize,
 ) -> i32 {
-    let meta = std::slice::from_raw_parts(meta as *const u8, meta_size);
+    let meta = slice_from_raw(meta as *const u8, meta_size);
     try_or_int!(this.set_meta_raw(meta));
     0
 }
@@ -1820,7 +1831,7 @@ pub unsafe extern "C" fn etebase_collection_get_meta_raw(
     if !buf.is_null() {
         buf.copy_from_nonoverlapping(ret.as_ptr() as *const c_void, size);
     }
-    size as isize
+    ret.len() as isize
 }
 
 /// Set the content of the collection
@@ -1834,7 +1845,7 @@ pub unsafe extern "C" fn etebase_collection_set_content(
     content: *const c_void,
     content_size: usize,
 ) -> i32 {
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     try_or_int!(this.set_content(content));
     0
 }
@@ -2018,7 +2029,7 @@ pub unsafe extern "C" fn etebase_item_set_meta_raw(
     meta: *const c_void,
     meta_size: usize,
 ) -> i32 {
-    let meta = std::slice::from_raw_parts(meta as *const u8, meta_size);
+    let meta = slice_from_raw(meta as *const u8, meta_size);
     try_or_int!(this.set_meta_raw(meta));
     0
 }
@@ -2039,7 +2050,7 @@ pub unsafe extern "C" fn etebase_item_get_meta_raw(
     if !buf.is_null() {
         buf.copy_from_nonoverlapping(ret.as_ptr() as *const c_void, size);
     }
-    size as isize
+    ret.len() as isize
 }
 
 /// Set the content of the item
@@ -2053,7 +2064,7 @@ pub unsafe extern "C" fn etebase_item_set_content(
     content: *const c_void,
     content_size: usize,
 ) -> i32 {
-    let content = std::slice::from_raw_parts(content as *const u8, content_size);
+    let content = slice_from_raw(content as *const u8, content_size);
     try_or_int!(this.set_content(content));
     0
 }
@@ -2329,7 +2340,7 @@ pub unsafe extern "C" fn etebase_invitation_manager_invite(
     access_level: CollectionAccessLevel,
 ) -> i32 {
     let username = CStr::from_ptr(username).to_str().unwrap();
-    let pubkey = std::slice::from_raw_parts(pubkey as *const u8, pubkey_size);
+    let pubkey = slice_from_raw(pubkey as *const u8, pubkey_size);
     try_or_int!(this.invite(collection, username, pubkey, access_level));
     0
 }
@@ -2468,10 +2479,17 @@ pub unsafe extern "C" fn etebase_signed_invitation_get_access_level(
 #[no_mangle]
 pub unsafe extern "C" fn etebase_signed_invitation_get_from_username(
     this: &SignedInvitation,
-) -> *const c_void {
-    this.sender_username()
-        .map(|x| x.as_ptr())
-        .unwrap_or(std::ptr::null()) as *const c_void
+) -> *const c_char {
+    thread_local! {
+        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+    }
+    LAST.with(|ret| {
+        *ret.borrow_mut() = this.sender_username().and_then(|x| CString::new(x).ok());
+        ret.borrow()
+            .as_ref()
+            .map(|x| x.as_ptr())
+            .unwrap_or(std::ptr::null())
+    })
 }
 
 /// The public key of the inviting user
@@ -2740,7 +2758,7 @@ pub unsafe extern "C" fn etebase_fs_cache_save_account(
     let encryption_key = if encryption_key.is_null() {
         None
     } else {
-        Some(std::slice::from_raw_parts(
+        Some(slice_from_raw(
             encryption_key as *const u8,
             encryption_key_size,
         ))
@@ -2765,7 +2783,7 @@ pub unsafe extern "C" fn etebase_fs_cache_load_account(
     let encryption_key = if encryption_key.is_null() {
         None
     } else {
-        Some(std::slice::from_raw_parts(
+        Some(slice_from_raw(
             encryption_key as *const u8,
             encryption_key_size,
         ))

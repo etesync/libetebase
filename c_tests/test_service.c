@@ -79,6 +79,27 @@ test_base64() {
 
     fail_if(!etebase_utils_from_base64("#@$@#$*@#$", decoded, sizeof(decoded), NULL));
     assert_int_eq(ETEBASE_ERROR_CODE_BASE64, etebase_error_get_code());
+
+    {
+        // "Test" encodes to "VGVzdA" which needs 7 bytes including the terminating null.
+        // The canary catches writing past the end of the buffer.
+        struct { char out[6]; char canary; } small;
+        small.canary = 'X';
+        fail_if(!etebase_utils_to_base64("Test", 4, small.out, sizeof(small.out)));
+        assert_int_eq(ETEBASE_ERROR_CODE_PROGRAMMING_ERROR, etebase_error_get_code());
+        assert_int_eq('X', small.canary);
+
+        char out[7];
+        fail_if(etebase_utils_to_base64("Test", 4, out, sizeof(out)));
+        assert_str_eq(out, "VGVzdA");
+    }
+
+    {
+        // Empty buffers can be passed as NULL
+        char out[1] = { 'X' };
+        fail_if(etebase_utils_to_base64(NULL, 0, out, sizeof(out)));
+        assert_str_eq(out, "");
+    }
     return 0;
 }
 
@@ -87,8 +108,13 @@ test_utils() {
     assert_str_eq(etebase_get_default_server_url(), "https://api.etebase.com/");
     char buf[32];
     fail_if(etebase_utils_randombytes(buf, sizeof(buf)));
-    char pretty[ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE];
-    fail_if(etebase_utils_pretty_fingerprint(buf, sizeof(buf), pretty));
+    // ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE includes the terminating null.
+    // The canary catches writing past the end of the buffer.
+    struct { char pretty[ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE]; char canary; } fingerprint;
+    fingerprint.canary = 'X';
+    fail_if(etebase_utils_pretty_fingerprint(buf, sizeof(buf), fingerprint.pretty));
+    assert_int_eq('X', fingerprint.canary);
+    assert_int_eq(ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE - 1, strlen(fingerprint.pretty));
     return 0;
 }
 
@@ -653,11 +679,20 @@ test_collection_as_item() {
     etebase_item_metadata_set_name(item_meta, "Item 1");
     EtebaseItem *item1 = etebase_item_manager_create(item_mgr, item_meta, "", 0);
     etebase_item_metadata_set_name(item_meta, "Item 2");
-    EtebaseItem *item2 = etebase_item_manager_create(item_mgr, item_meta, "", 0);
+    // Empty content can be passed as NULL
+    EtebaseItem *item2 = etebase_item_manager_create(item_mgr, item_meta, NULL, 0);
+    fail_if(!item2);
     etebase_item_metadata_destroy(item_meta);
 
     char *item1_uid = strdup(etebase_item_get_uid(item1));
     char *item2_uid = strdup(etebase_item_get_uid(item2));
+    {
+        // The full size is returned even when the buffer is NULL or too small
+        intptr_t meta_size = etebase_collection_get_meta_raw(col, NULL, 0);
+        fail_if(meta_size <= 0);
+        char small[1];
+        assert_int_eq(meta_size, etebase_collection_get_meta_raw(col, small, sizeof(small)));
+    }
     {
         // Get the item out of the collection
         EtebaseItem *col_item = etebase_collection_as_item(col);
@@ -792,6 +827,35 @@ test_basic_invitations() {
 
     // Assuming the pubkey is as expected, send the invitation
     fail_if(etebase_invitation_manager_invite(invitation_manager, col, "test_user2", etebase_user_profile_get_pubkey(user2), etebase_user_profile_get_pubkey_size(user2), ETEBASE_COLLECTION_ACCESS_LEVEL_READ_ONLY));
+
+    {
+        // Find the invitation we just sent and check its sender
+        EtebaseInvitationListResponse *outgoing = etebase_invitation_manager_list_outgoing(invitation_manager, NULL);
+        fail_if(!outgoing);
+
+        uintptr_t data_len = etebase_invitation_list_response_get_data_length(outgoing);
+        const EtebaseSignedInvitation *data[data_len];
+        fail_if(etebase_invitation_list_response_get_data(outgoing, data));
+
+        const EtebaseSignedInvitation *invitation = NULL;
+        for (uintptr_t i = 0 ; i < data_len ; i++) {
+            if (!strcmp(etebase_signed_invitation_get_collection(data[i]), etebase_collection_get_uid(col))) {
+                invitation = data[i];
+                break;
+            }
+        }
+        fail_if(!invitation);
+
+        assert_str_eq("test_user2", etebase_signed_invitation_get_username(invitation));
+        // Has to be a null-terminated string
+        const char *from_username = etebase_signed_invitation_get_from_username(invitation);
+        fail_if(!from_username);
+        assert_str_eq("test_user", from_username);
+
+        fail_if(etebase_invitation_manager_disinvite(invitation_manager, invitation));
+
+        etebase_invitation_list_response_destroy(outgoing);
+    }
 
     {
         EtebaseCollectionMemberManager *member_manager = etebase_collection_manager_get_member_manager(col_mgr, col);
