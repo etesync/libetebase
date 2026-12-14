@@ -1,0 +1,20 @@
+name: Security audit
+
+on:
+  push:
+  pull_request:
+  # New advisories are published independently of our changes
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit
