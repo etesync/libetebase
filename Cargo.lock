@@ -185,9 +185,9 @@ dependencies = [
 
 [[package]]
 name = "etebase"
-version = "0.6.4"
+version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13558466112b707082796102588caae2ece121e2c1f3db938d34884eed88b3ea"
+checksum = "b01efeb920d01198c49526c3004752d09b873200c3ff2960639ed6859201a768"
 dependencies = [
  "cc",
  "ed25519",

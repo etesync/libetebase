@@ -1,7 +1,7 @@
 # Changelog
 
 ## Version 0.6.0
-* Update etebase dependency to 0.6.4.
+* Update etebase dependency to 0.6.5, which shows the actual server error instead of `Code: 'null'. Detail: 'null'` for some errors (e.g. HTTP 422).
 * Update dependencies (`cargo update`), fixing all `cargo audit` vulnerabilities.
 * Stop using the deprecated `Account::is_etebase_server`.
 * Fix `etebase_signed_invitation_get_from_username` returning a string that wasn't null-terminated (now returns `const char *`).
