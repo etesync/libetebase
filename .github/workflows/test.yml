@@ -1,0 +1,52 @@
+name: Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    name: Run tests (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Debug builds also enable Rust's UB checks (e.g. NULL pointers passed as slices)
+        mode: [release, debug]
+    env:
+      RUST_BACKTRACE: 1
+      MODE: ${{ matrix.mode }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install stable toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run local test server
+        run: |
+          docker run -d -p 3735:3735 etesync/test-server:latest
+          timeout 60 sh -c 'until curl -s -o /dev/null http://localhost:3735/; do sleep 1; done'
+
+      - name: Build
+        run: make build
+
+      - name: Build C tests
+        run: make -C c_tests
+
+      - name: Run C tests
+        env:
+          ETEBASE_TEST_API_URL: http://localhost:3735
+        run: |
+          ln -sf libetebase.so "target/$MODE/libetebase.so.0"
+          LD_LIBRARY_PATH="$PWD/target/$MODE" make -C c_tests check
+
+  formatting:
+    name: Code formatting
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
+      - run: cargo fmt --all -- --check
