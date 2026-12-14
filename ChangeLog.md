@@ -2,6 +2,7 @@
 
 ## Version 0.6.0
 * Update etebase dependency to 0.6.4.
+* Update dependencies (`cargo update`), fixing all `cargo audit` vulnerabilities.
 * Stop using the deprecated `Account::is_etebase_server`.
 * Fix `etebase_signed_invitation_get_from_username` returning a string that wasn't null-terminated (now returns `const char *`).
 * Fix a one byte buffer overflow in `etebase_utils_pretty_fingerprint` and `etebase_utils_to_base64`.
