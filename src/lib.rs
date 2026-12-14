@@ -299,7 +299,7 @@ pub unsafe extern "C" fn etebase_client_set_server_url(
 /// @param client the object handle
 #[no_mangle]
 pub unsafe extern "C" fn etebase_client_check_etebase_server(client: &Client) -> i32 {
-    let ret = try_or_int!(Account::is_etebase_server(client));
+    let ret = try_or_int!(client.is_server_valid());
     if ret {
         0
     } else {
