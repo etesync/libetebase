@@ -41,7 +41,7 @@ style = "both"
 prefix = "Etebase"
 renaming_overrides_prefixing = true
 
-exclude = ["CURRENT_VERSION", "SYMMETRIC_KEY_SIZE", "SYMMETRIC_NONCE_SIZE", "SYMMETRIC_TAG_SIZE"]
+exclude = ["CURRENT_VERSION", "SYMMETRIC_KEY_SIZE", "SYMMETRIC_NONCE_SIZE", "SYMMETRIC_TAG_SIZE", "vec_u8_from_size", "vec_u8_size", "vec_u8_buf"]
 
 [export.rename]
 "ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE" = "ETEBASE_UTILS_PRETTY_FINGERPRINT_SIZE"
