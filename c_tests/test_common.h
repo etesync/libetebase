@@ -16,7 +16,11 @@
 #define fail_if(expr) \
     do { \
         if (expr) { \
+            const char *err = etebase_error_get_message(); \
             fprintf(stderr, "%s:%d: Failure '"#expr"' occurred.\n", __func__, __LINE__); \
+            if (err) { \
+                fprintf(stderr, "Last etebase error: %s\n", err); \
+            } \
             exit(1); \
         } \
     } while (0)

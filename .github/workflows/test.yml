@@ -31,6 +31,11 @@ jobs:
       - name: Build
         run: make build
 
+      - name: Reset test users
+        env:
+          ETEBASE_TEST_API_URL: http://localhost:3735
+        run: cargo run --example reset_test_users
+
       - name: Build C tests
         run: make -C c_tests
 
