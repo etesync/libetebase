@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: LGPL-2.1-only
 
 #![allow(non_camel_case_types)]
+// Every exported function is an unsafe C entry point whose contract is the C API (valid,
+// non-dangling pointers of the right type). The doc comments end up in etebase.h, so we don't
+// want to repeat a "# Safety" section on each of them.
+#![allow(clippy::missing_safety_doc)]
 
 use std::cell::RefCell;
 use std::ffi::{CStr, CString};
@@ -63,7 +67,7 @@ unsafe fn slice_from_raw<'a, T>(data: *const T, len: usize) -> &'a [T] {
 }
 
 thread_local! {
-    static LAST_ERROR: RefCell<Option<Error>> = RefCell::new(None);
+    static LAST_ERROR: RefCell<Option<Error>> = const { RefCell::new(None) };
 }
 
 fn update_last_error(err: Error) {
@@ -130,7 +134,7 @@ pub extern "C" fn etebase_error_get_code() -> ErrorCode {
 #[no_mangle]
 pub extern "C" fn etebase_error_get_message() -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST_ERROR.with(|prev| match *prev.borrow() {
         Some(ref err) => {
@@ -153,7 +157,7 @@ pub extern "C" fn etebase_error_get_message() -> *const c_char {
 #[no_mangle]
 pub extern "C" fn etebase_get_default_server_url() -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(DEFAULT_SERVER_URL).ok();
@@ -369,7 +373,7 @@ pub unsafe extern "C" fn etebase_user_set_username(this: &mut User, username: *c
 #[no_mangle]
 pub unsafe extern "C" fn etebase_user_get_username(this: &User) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.username()).ok();
@@ -396,7 +400,7 @@ pub unsafe extern "C" fn etebase_user_set_email(this: &mut User, email: *const c
 #[no_mangle]
 pub unsafe extern "C" fn etebase_user_get_email(this: &User) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.email()).ok();
@@ -607,7 +611,7 @@ pub unsafe extern "C" fn etebase_removed_collection_get_uid(
     this: &RemovedCollection,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.uid()).ok();
@@ -641,7 +645,7 @@ pub unsafe extern "C" fn etebase_collection_list_response_get_stoken(
     this: &CollectionListResponse,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.stoken().map(|x| CString::new(x).unwrap());
@@ -744,7 +748,7 @@ pub unsafe extern "C" fn etebase_item_list_response_get_stoken(
     this: &ItemListResponse,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.stoken().map(|x| CString::new(x).unwrap());
@@ -810,7 +814,7 @@ pub unsafe extern "C" fn etebase_item_revisions_list_response_get_iterator(
     this: &ItemRevisionsListResponse,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.iterator().map(|x| CString::new(x).unwrap());
@@ -1057,7 +1061,7 @@ pub unsafe extern "C" fn etebase_item_metadata_set_item_type(
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_metadata_get_item_type(this: &ItemMetadata) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.item_type().map(|x| CString::new(x).unwrap());
@@ -1089,7 +1093,7 @@ pub unsafe extern "C" fn etebase_item_metadata_set_name(
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_metadata_get_name(this: &ItemMetadata) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.name().map(|x| CString::new(x).unwrap());
@@ -1119,7 +1123,7 @@ pub unsafe extern "C" fn etebase_item_metadata_set_mtime(
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_metadata_get_mtime(this: &ItemMetadata) -> *const i64 {
     thread_local! {
-        static LAST: RefCell<Option<i64>> = RefCell::new(None);
+        static LAST: RefCell<Option<i64>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.mtime();
@@ -1151,7 +1155,7 @@ pub unsafe extern "C" fn etebase_item_metadata_get_description(
     this: &ItemMetadata,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.description().map(|x| CString::new(x).unwrap());
@@ -1181,7 +1185,7 @@ pub unsafe extern "C" fn etebase_item_metadata_set_color(
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_metadata_get_color(this: &ItemMetadata) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.color().map(|x| CString::new(x).unwrap());
@@ -1894,7 +1898,7 @@ pub unsafe extern "C" fn etebase_collection_is_deleted(this: &Collection) -> boo
 #[no_mangle]
 pub unsafe extern "C" fn etebase_collection_get_uid(this: &Collection) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.uid()).ok();
@@ -1911,7 +1915,7 @@ pub unsafe extern "C" fn etebase_collection_get_uid(this: &Collection) -> *const
 #[no_mangle]
 pub unsafe extern "C" fn etebase_collection_get_etag(this: &Collection) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.etag()).ok();
@@ -1930,7 +1934,7 @@ pub unsafe extern "C" fn etebase_collection_get_etag(this: &Collection) -> *cons
 #[no_mangle]
 pub unsafe extern "C" fn etebase_collection_get_stoken(this: &Collection) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.stoken().map(|x| CString::new(x).unwrap());
@@ -2113,7 +2117,7 @@ pub unsafe extern "C" fn etebase_item_is_deleted(this: &Item) -> bool {
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_get_uid(this: &Item) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.uid()).ok();
@@ -2130,7 +2134,7 @@ pub unsafe extern "C" fn etebase_item_get_uid(this: &Item) -> *const c_char {
 #[no_mangle]
 pub unsafe extern "C" fn etebase_item_get_etag(this: &Item) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.etag()).ok();
@@ -2193,7 +2197,7 @@ pub unsafe extern "C" fn etebase_invitation_list_response_get_iterator(
     this: &InvitationListResponse,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.iterator().map(|x| CString::new(x).unwrap());
@@ -2414,7 +2418,7 @@ pub unsafe extern "C" fn etebase_signed_invitation_get_uid(
     this: &SignedInvitation,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.uid()).ok();
@@ -2433,7 +2437,7 @@ pub unsafe extern "C" fn etebase_signed_invitation_get_username(
     this: &SignedInvitation,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.username()).ok();
@@ -2452,7 +2456,7 @@ pub unsafe extern "C" fn etebase_signed_invitation_get_collection(
     this: &SignedInvitation,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.collection()).ok();
@@ -2481,7 +2485,7 @@ pub unsafe extern "C" fn etebase_signed_invitation_get_from_username(
     this: &SignedInvitation,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.sender_username().and_then(|x| CString::new(x).ok());
@@ -2543,7 +2547,7 @@ pub unsafe extern "C" fn etebase_collection_member_get_username(
     this: &CollectionMember,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = CString::new(this.username()).ok();
@@ -2587,7 +2591,7 @@ pub unsafe extern "C" fn etebase_member_list_response_get_iterator(
     this: &MemberListResponse,
 ) -> *const c_char {
     thread_local! {
-        static LAST: RefCell<Option<CString>> = RefCell::new(None);
+        static LAST: RefCell<Option<CString>> = const { RefCell::new(None) };
     }
     LAST.with(|ret| {
         *ret.borrow_mut() = this.iterator().map(|x| CString::new(x).unwrap());
