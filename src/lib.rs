@@ -54,6 +54,15 @@ fn ptr_to_option<T>(val: *const T) -> Option<*const T> {
     }
 }
 
+/// Write pointers to each of `items` to the C array `data`
+///
+/// `data` must have room for `items.len()` pointers, and may be NULL if `items` is empty.
+unsafe fn write_ptr_array<T>(items: &[T], data: *mut *const T) {
+    for (i, item) in items.iter().enumerate() {
+        *data.add(i) = item;
+    }
+}
+
 /// Like `std::slice::from_raw_parts`, but accepts a null pointer when `len` is 0
 ///
 /// C callers commonly pass `NULL, 0` for empty buffers, which is undefined behaviour with
@@ -665,8 +674,7 @@ pub unsafe extern "C" fn etebase_collection_list_response_get_data(
     this: &CollectionListResponse,
     data: *mut *const Collection,
 ) -> i32 {
-    let ret: Vec<&Collection> = this.data().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const Collection, ret.len());
+    write_ptr_array(this.data(), data);
     0
 }
 
@@ -704,8 +712,7 @@ pub unsafe extern "C" fn etebase_collection_list_response_get_removed_membership
         return 0;
     }
 
-    let ret: Vec<&RemovedCollection> = this.removed_memberships().unwrap().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const RemovedCollection, ret.len());
+    write_ptr_array(this.removed_memberships().unwrap(), data);
     0
 }
 
@@ -768,8 +775,7 @@ pub unsafe extern "C" fn etebase_item_list_response_get_data(
     this: &ItemListResponse,
     data: *mut *const Item,
 ) -> i32 {
-    let ret: Vec<&Item> = this.data().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const Item, ret.len());
+    write_ptr_array(this.data(), data);
     0
 }
 
@@ -834,8 +840,7 @@ pub unsafe extern "C" fn etebase_item_revisions_list_response_get_data(
     this: &ItemRevisionsListResponse,
     data: *mut *const Item,
 ) -> i32 {
-    let ret: Vec<&Item> = this.data().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const Item, ret.len());
+    write_ptr_array(this.data(), data);
     0
 }
 
@@ -2217,8 +2222,7 @@ pub unsafe extern "C" fn etebase_invitation_list_response_get_data(
     this: &InvitationListResponse,
     data: *mut *const SignedInvitation,
 ) -> i32 {
-    let ret: Vec<&SignedInvitation> = this.data().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const SignedInvitation, ret.len());
+    write_ptr_array(this.data(), data);
     0
 }
 
@@ -2611,8 +2615,7 @@ pub unsafe extern "C" fn etebase_member_list_response_get_data(
     this: &MemberListResponse,
     data: *mut *const CollectionMember,
 ) -> i32 {
-    let ret: Vec<&CollectionMember> = this.data().iter().collect();
-    data.copy_from_nonoverlapping(ret.as_ptr() as *mut *const CollectionMember, ret.len());
+    write_ptr_array(this.data(), data);
     0
 }
 

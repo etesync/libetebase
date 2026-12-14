@@ -178,6 +178,8 @@ test_simple() {
         etebase_collection_list_response_destroy(col_list);
         col_list = etebase_collection_manager_list(col_mgr, COL_TYPE, fetch_options);
         assert_int_eq(0, etebase_collection_list_response_get_data_length(col_list));
+        // The output array can be NULL when there's no data
+        fail_if(etebase_collection_list_response_get_data(col_list, NULL));
 
         etebase_fetch_options_destroy(fetch_options);
         etebase_collection_list_response_destroy(col_list);
