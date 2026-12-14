@@ -326,8 +326,10 @@ test_item_deps() {
         const EtebaseItem *deps[] = { item1 };
         fail_if(!etebase_item_manager_transaction_deps(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items),
                     deps, ETEBASE_UTILS_C_ARRAY_LEN(deps), NULL));
+        assert_int_eq(ETEBASE_ERROR_CODE_CONFLICT, etebase_error_get_code());
         fail_if(!etebase_item_manager_batch_deps(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items),
                     deps, ETEBASE_UTILS_C_ARRAY_LEN(deps), NULL));
+        assert_int_eq(ETEBASE_ERROR_CODE_CONFLICT, etebase_error_get_code());
 
         // Can even use the item in both the list and deps in batch
         // Will fail because item1 changed on device B
@@ -684,7 +686,22 @@ test_collection_as_item() {
     // Empty content can be passed as NULL
     EtebaseItem *item2 = etebase_item_manager_create(item_mgr, item_meta, NULL, 0);
     fail_if(!item2);
+    etebase_item_metadata_set_name(item_meta, "Item 3");
+    EtebaseItem *item3 = etebase_item_manager_create(item_mgr, item_meta, "", 0);
     etebase_item_metadata_destroy(item_meta);
+
+    {
+        // Upload item3, and then change it on "another device" so our copy of it is out of date
+        const EtebaseItem *items[] = { item3 };
+        fail_if(etebase_item_manager_batch(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items), NULL));
+
+        EtebaseItem *other = etebase_item_clone(item3);
+        const char tmp[] = "Changed on another device";
+        fail_if(etebase_item_set_content(other, tmp, strlen(tmp)));
+        const EtebaseItem *others[] = { other };
+        fail_if(etebase_item_manager_batch(item_mgr, others, ETEBASE_UTILS_C_ARRAY_LEN(others), NULL));
+        etebase_item_destroy(other);
+    }
 
     char *item1_uid = strdup(etebase_item_get_uid(item1));
     char *item2_uid = strdup(etebase_item_get_uid(item2));
@@ -701,10 +718,12 @@ test_collection_as_item() {
 
         // The collection item can then be used like any other item:
         {
+            // Fails because item3 has changed since we last saw it
             const EtebaseItem *items[] = { col_item, item1 };
-            const EtebaseItem *deps[] = { item2 };
+            const EtebaseItem *deps[] = { item3 };
             fail_if(!etebase_item_manager_transaction_deps(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items),
                         deps, ETEBASE_UTILS_C_ARRAY_LEN(deps), NULL));
+            assert_int_eq(ETEBASE_ERROR_CODE_CONFLICT, etebase_error_get_code());
         }
         {
             const EtebaseItem *items[] = { item1, item2 };
@@ -730,6 +749,7 @@ test_collection_as_item() {
 
     etebase_account_logout(etebase);
 
+    etebase_item_destroy(item3);
     etebase_item_destroy(item2);
     etebase_item_destroy(item1);
     etebase_item_manager_destroy(item_mgr);
