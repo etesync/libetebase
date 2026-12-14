@@ -19,7 +19,7 @@
             const char *err = etebase_error_get_message(); \
             fprintf(stderr, "%s:%d: Failure '"#expr"' occurred.\n", __func__, __LINE__); \
             if (err) { \
-                fprintf(stderr, "Last etebase error: %s\n", err); \
+                fprintf(stderr, "Last etebase error (may be from an earlier call): %s\n", err); \
             } \
             exit(1); \
         } \

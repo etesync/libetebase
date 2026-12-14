@@ -711,8 +711,9 @@ test_collection_as_item() {
                         deps, ETEBASE_UTILS_C_ARRAY_LEN(deps), NULL));
         }
         {
+            // Successful uploads update the items' etags, so both are up to date and this succeeds
             const EtebaseItem *items[] = { col_item, item1 };
-            fail_if(!etebase_item_manager_batch(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items), NULL));
+            fail_if(etebase_item_manager_batch(item_mgr, items, ETEBASE_UTILS_C_ARRAY_LEN(items), NULL));
         }
 
         // In addition, these are true:
