@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 0.6.0
+* Update etebase dependency to 0.6.4.
+* Stop using the deprecated `Account::is_etebase_server`.
+* Fix `etebase_signed_invitation_get_from_username` returning a string that wasn't null-terminated (now returns `const char *`).
+* Fix a one byte buffer overflow in `etebase_utils_pretty_fingerprint` and `etebase_utils_to_base64`.
+* `etebase_{collection,item}_get_meta_raw` now return the full length of the metadata (like `get_content`), even if `buf` is too small or `NULL`.
+* Allow passing `NULL` for empty buffers and arrays (size 0).
+* Fix setting the soname on Apple platforms and when cross-compiling.
+
 ## Version 0.5.8
 * Update etebase dependency.
 
